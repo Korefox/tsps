@@ -374,6 +374,17 @@ rsprox captures, rev 242 (recordings 1002084 t127, 1002067 t185-t2842, 1001683, 
   line, red but for the task and its count ("<col=ef1020>You're assigned to kill </col>bats<col=ef1020>;
   only </col>17<col=ef1020> more to go."), with a Konar area after the task name; then the streak
   line. With no task, "You need something new to hunt."
+- **Contact Master** (the ring's Rub row and worn "Master" option; no capture, so the Wiki's own
+  transcripts): the master who assigned the current task, or, with none held, the most advanced the
+  player may take tasks from (Wiki, Enchanted gem; Slayer ring) — that rung's combat and Slayer
+  levels *and* the quest it needs (Wiki, Slayer Master: Mazchna Priest in Peril, Chaeldar Lost City,
+  Duradel Shilo Village, Mortimer Fallen From Grace far enough to enter Wyrmscraig Cavern, the
+  stage the quest first puts the player there). Konar during a task plays
+  "via-an-enchanted-gem-or-a-slayer-ring-during-a-task" whole — "How am I doing so far?", "Who are
+  you?", "Where are you?", "Got any tips for me?", "Nothing really." — and every other master plays
+  "via-the-astral-contact-spell" with its assignment row taken out, since the ring cannot assign
+  tasks, spend points or sell equipment. Nieve and Spria have neither variant: their page default
+  plays, filtered the same way.
 - **Slayer helmet** (recordings 1040, 95, 1864, 4099; 76 for the lock):
   - assembling: "You combine the items into a Slayer helm." (spam, sound 2241); without the
     Malevolent masquerade, "You have not unlocked the ability to combine these items.";
@@ -471,6 +482,27 @@ Konar's lines are the Wiki's.
 | `::slayertask <amount> <task>` | Sets a task outright |
 | `::mortimertasks <amount>` | Sets how many Mortimer tasks are done (modifier unlocks, third choice) |
 
+## Slayer Kill Log
+
+The gem's Log, the ring's Rub → Open Log and worn Log, the helmet's Log and the POH adventure log's
+"Slayer log" all open the `kill_log` interface (549) with 54 Slayer rows
+under the title "Slayer Kill Log" (Log.Slayer.js). Rows and columns are captured, not derived: rsprox
+2905 (rev 230) shows the open (`if_opensub com=161:16 id=549`, `if_setevents_v1 com=549:16 start=0
+end=49 OP1`) and script 1584's arguments — the 50 names in order, a kills array and a streak array —
+which the server's cache (242) runs as script 9525. Rsprox 4083 (recorded on 237.1) passes the same
+call 54 rows, adding Aquanites, Custodian stalkers, Frost Dragons and Gryphons; that list is the data file,
+and the Reset flags follow its length rather than a fixed 49. A row is a Slayer task id, attributed
+the way the task system attributes a kill: the NPC's param 50, or the task's named monsters in
+`slayer-masters.json` (`taskNpcs`) — Fever spiders, Brine rats, Brutal black dragons and Araxytes
+carry another value there (4, 3, 27, 4), so their rows count through the named list alone. A name
+filter splits a row where live splits one task into several (Basilisk knights out of
+Basilisks, Spiritual mages/rangers/warriors out of Spiritual Creatures, Vyrewatch out of Vampyres)
+and a separate row covers the superiors themselves. The log is not every Slayer task: Hellhounds,
+Dagannoths, cows, goblins and the other low-tier tasks have no row on live either, so they have none
+here. Every logged monster the player kills counts, on task or not (Wiki: the log records "every
+kill"), kept per player in `slayer:kill-log`; the streak is the kills since that row's own Reset
+Streak (`slayer:kill-log-bases`), the boss log's model.
+
 ## Not built
 
 - **Mortimer:** Partner Slayer's rules for his tasks; showing modifiers on the gem. His tips are
@@ -479,5 +511,5 @@ Konar's lines are the Wiki's.
   Disassemble gives none back); the Tztok, Vampyric and Tzkal recolours (Ghommal, Laidee Gnonock);
   making, reverting and disassembling the Radiant helmet.
 - **Slayer helper:** the slayer ring's and helmet's Check (no rev 242 capture of them) don't open it.
-- **Equipment and monsters:** the gem's, ring's and helmet's Partner and Log, the ring's Contact
-  Master, killerwatts, fever spiders, harpie bug swarms and mogres. Zygomites don't regenerate.
+- **Equipment and monsters:** the gem's, ring's and helmet's Partner (#6960), killerwatts, fever
+  spiders, harpie bug swarms and mogres. Zygomites don't regenerate.
