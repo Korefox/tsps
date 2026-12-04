@@ -96,7 +96,7 @@ const runTicks = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process();
 
 test("the data: every crab pair as the cache names it", () => {
   const name = (id) => CacheDefinitions.getNpc(id).name;
-  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder" };
+  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder", "Frost Crab": "Ice block" };
   for (const [dormant, { family, awakeId }] of dormantIds) {
     if (family.trigger !== "approach") continue;
     assert.equal(name(dormant), disguises[family.name], `${dormant}`);
@@ -110,6 +110,14 @@ test("disguises don't wander: every crab and zygomite cap spawns with wanderRadi
   const still = new Set(["approach", "picked"]);
   const roaming = readSpawns().filter((spawn) => still.has(dormantIds.get(spawn.id)?.family.trigger) && spawn.wanderRadius !== 0);
   assert.deepEqual(roaming, []);
+});
+
+test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and 16 on the middle (issue 6972)", () => {
+  const spawns = readSpawns().filter((spawn) => spawn.id === 13790 || spawn.id === 13792);
+  const count = (id, level) => spawns.filter((spawn) => spawn.id === id && spawn.level === level).length;
+  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 9, 7]);
+  assert.deepEqual(spawns.filter((spawn) => spawn.name !== "Ice block"), []);
+  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 23);
 });
 
 test("zygomites: Zanaris spawns only the Fungi, five of each kind on the captured tiles (issue 6867)", () => {
@@ -206,12 +214,14 @@ test("a giant rock crab wakes with the crab's hitpoints, not the boulder's", () 
 
 test("out of combat it rests, walks home, sinks and is scenery again, healed", () => {
   const crab = createCrab(5936, 1750, 3471);
-  wake(crab, createPlayer(1750, 3470));
+  const player = createPlayer(1750, 3470);
+  wake(crab, player);
   crab.setHitpoints(12);
   inCombat.add(crab);
   runTicks(30);
   assert.equal(crab.getId(), 5935, "never rests while fighting");
   inCombat.clear();
+  player.getLocation = () => new Location(1760, 3470, 0);
   crab.moveTo(new Location(1752, 3471, 0));
   runTicks(20);
   assert.deepEqual(routes.at(-1), [1750, 3471], "walks back to where it lay");
@@ -223,6 +233,23 @@ test("out of combat it rests, walks home, sinks and is scenery again, healed", (
   assert.equal(crab.getId(), 5936);
   assert.equal(crab.getHitpoints(), crab.getMaxHitpoints());
   assert.equal(awake.size, 0);
+});
+
+test("an aggressive player beside a crab keeps it awake; tolerance lets it rest", () => {
+  const crab = createCrab(5936, 1750, 3471);
+  const player = createPlayer(1750, 3470);
+  wake(crab, player);
+
+  runTicks(60);
+  assert.equal(crab.getId(), 5935, "it doesn't sink and immediately wake again in front of an aggressive player");
+  assert.deepEqual(crab.log, ["anim 1316"], "it doesn't replay the rise or start sinking");
+  assert.equal(awake.get(crab).idle, 0, "nearby aggression resets the rest timer");
+
+  player.getAggressionTolerance = () => ({ finished: () => true });
+  runTicks(21);
+  assert.equal(crab.getId(), 5936, "a tolerated player doesn't keep it awake");
+  assert.deepEqual(crab.log, ["anim 1316", "anim 1314"]);
+  assert.equal(awake.has(crab), false);
 });
 
 test("diary tasks: a sand crab kill, and the fifth rock crab", () => {
