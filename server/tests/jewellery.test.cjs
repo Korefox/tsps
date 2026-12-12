@@ -48,6 +48,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const customEvents = [];
 /** Players the Colosseum plugin would say have the Hero title. */
 const colosseumHeroes = new Set();
+/** Pieces a league relic (Eternal Jeweller) makes free of charges. */
+const freePieces = new Set();
 /** Quest keys "quest:is-complete" answers done. */
 const doneQuestKeys = new Set();
 class DialogueChainBuilder {
@@ -75,6 +77,7 @@ Jewellery.register({
     customEvents.push([name, payload]);
     if (name === "colosseum:has-rank" && payload.rank === "Hero") payload.reached = colosseumHeroes.has(payload.player);
     if (name === "quest:is-complete") payload.complete = doneQuestKeys.has(payload.key);
+    if (name === "jewellery:use-charge") payload.free = freePieces.has(payload.key);
     if (name === "respawn-point:location" && respawnPoints.has(payload.player)) payload.location = respawnPoints.get(payload.player);
   },
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
@@ -322,6 +325,26 @@ test("eternal jewellery never loses a charge", () => {
   assert.equal(glory.getId(), ItemIds.AMULET_OF_ETERNAL_GLORY);
 });
 
+test("a relic that makes a piece free keeps its charges, and only that piece's (Eternal Jeweller)", () => {
+  freePieces.add("glory");
+  try {
+    const player = createPlayer();
+    const glory = new Item(ItemIds.AMULET_OF_GLORY_4_, 1);
+    const games = new Item(ItemIds.GAMES_NECKLACE_8_, 1);
+    player.inventory.setItem(0, glory);
+    player.inventory.setItem(1, games);
+    inventoryClick(player, glory, "Rub");
+    pick("Karamja");
+    assert.equal(glory.getId(), ItemIds.AMULET_OF_GLORY_4_);
+    assert.ok(player.messages.includes("<col=7f007f>No charges were used since it holds unlimited charges.</col>"));
+    inventoryClick(player, games, "Rub");
+    pick(prompts.at(-1).options[0].text);
+    assert.equal(games.getId(), ItemIds.GAMES_NECKLACE_7_, "a piece the relic does not cover still spends one");
+  } finally {
+    freePieces.clear();
+  }
+});
+
 test("the ring of returning rubs straight to the respawn point", () => {
   const player = createPlayer();
   const ring = new Item(ItemIds.RING_OF_RETURNING_5_, 1);
@@ -333,6 +356,16 @@ test("the ring of returning rubs straight to the respawn point", () => {
   const { GameConstants } = require("../dist/game/GameConstants");
   const spawn = GameConstants.DEFAULT_LOCATION;
   assert.deepEqual(teleports[0].target, [spawn.getX(), spawn.getY(), spawn.getZ()], "no respawn point: the world's spawn");
+});
+
+test("the worn ring of returning's Rub teleports to the respawn point", () => {
+  const player = createPlayer();
+  const ring = new Item(ItemIds.RING_OF_RETURNING_5_, 1);
+  player.equipment.setItem(Equipment.RING_SLOT, ring);
+  PluginManager.emitItemAction({ player, item: ring, itemId: ring.getId(), slot: Equipment.RING_SLOT,
+    interfaceId: Equipment.INVENTORY_INTERFACE_ID, clickType: 2, handled: false });
+  assert.equal(teleports.length, 1);
+  assert.equal(ring.getId(), ItemIds.RING_OF_RETURNING_4_);
 });
 
 test("the ring of returning goes to the player's own respawn point", () => {

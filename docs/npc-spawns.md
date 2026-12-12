@@ -67,7 +67,9 @@ yarn sync:npc-spawns --box 2520,2170,2660,2310 --box 2560,8560,2640,8660 --tag W
 
 The Wiki map's `r` only sizes its marker, so it isn't used: Mortimer's map has `r=4`, and he wanders one tile (rsprox captures).
 
-**Wander rate:** each server tick a wanderer that is home, out of combat and not interacting has a 1 in 8 chance to pick a new destination within its radius of the spawn, also while it is still walking to the last one (`NPCMovementCoordinator.WANDER_CHANCE`). In the rev 242 rsprox captures (604 recordings, about 13 million NPC ticks away from combat and other NPC updates) an idle wanderer starts walking on 10-13% of ticks: Man (`man`, `man2`, `man3`) on 10.2-10.4%, walking 26-27% of the time, and wanderers on open ground (jungle and polar birds, squirrels, rats) walking 40-54% of the time. A simulated 1 in 8 on open ground with radius 5 gives 12.4% and 42.5%, and the highest recorded start rates are 12-13%, so the captures bound the roll at about 1 in 8; the exact 1 in 8 is 2004Scape's (`Npc.ts`, `wanderMode`). The lower recorded rates are consistent with rolls for a blocked tile or the NPC's own. This departs from the osrs-docs random-walk page, which derives 300 or 260 per 1,000 per server tick from client-side code (10/1,000 per client tick): the earlier 26%, which gives 25.7% and 67%.
+**Wander rate:** each server tick a wanderer that is home, out of combat and not interacting has a 1 in 8 chance to pick a new destination within its radius of the spawn, also while it is still walking to the last one (`NPCMovementCoordinator.WANDER_CHANCE`). In the rev 242 rsprox captures (604 recordings, about 13 million NPC ticks away from combat and other NPC updates) an idle wanderer starts walking on 10-13% of ticks: Man (`man`, `man2`, `man3`) on 10.2-10.4%, walking 26-27% of the time, and wanderers on open ground (jungle and polar birds, squirrels, rats) walking 40-54% of the time. A simulated 1 in 8 on open ground with radius 5 gives 12.4% and 42.5%, and the highest recorded start rates are 12-13%, so the captures bound the roll at about 1 in 8, which is what we use. The lower recorded rates are consistent with rolls for a blocked tile or the NPC's own. This departs from the osrs-docs random-walk page, which derives 300 or 260 per 1,000 per server tick from client-side code (10/1,000 per client tick): the earlier 26%, which gives 25.7% and 67%.
+
+**Wander route:** the walk is queued as its destination alone, and each step is aimed at it afresh: diagonally, else east/west, else north/south (`MovementQueue.validatedStep`). So a wanderer that meets a wall slides along it, and one with no step free stands still and keeps the destination until the next roll replaces it (an NPC or player in its way may move off first). Ours: a blocked wanderer in a region nobody is in drops the destination, so it stops being processed. Queued as the tiles of a straight line, as before, a walk ended at the first tile the line couldn't enter: on the real map the seven Edgeville Men then walked 19.5% of ticks, 42% of their walks one step long, against 27.0% and 26% for the live Edgeville Men (rsprox captures: 80 of the 295 rev 240-242 recordings with Men there, about 340,000 NPC ticks, leaving out ticks within 10 of any other update on the NPC; unfiltered over all 295 it is 26.5% and a mean walk of 3.1 steps). Aimed at the destination they walk 25.4% of ticks with 25% one-step walks, and walks of 2 to 8+ steps in the live proportions. The aim carries most of that (24.0% with a blocked walk still dropped); keeping the destination adds the last point and a half. The rest of the difference is ground the live Men reach and ours don't (3% of their time, west, north and south of the building at 3092-3096), not looked into.
 
 ### Repairing mismatched identities
 
@@ -301,3 +303,47 @@ Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
 Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
 himself isn't spawned.
+
+## Defender of Varrock
+
+197 rows from a revision 243 RSProx recording of a full Defender of Varrock run, each on the recording's tile and facing,
+standing still:
+- **Elias White:** the cache's multi-NPCs on varbit 9658 at the Jolly Boar Inn (6958, 3283,3501), the base
+  (12750, 3560,4551), the palace road (12751, 3209,3476) and Rovin's room (12752, 3203,3496,2). The trail follower
+  (12754) is the player's own spawn, not a row.
+- **The invaded palace:** live keeps a second copy of central Varrock at (+704,+1472). Its people are new rows there:
+  Rovin, Reldo, King Roald, Aeonisig, Sir Prysin, Ambassador Ferrnook, Queen Ellamaria, Treznor, Arrav, the monk of
+  Zamorak and a grizzly bear. There are also 95 guards (12713-12719) and the armoured zombies (12730-12763).
+  `Invasion.DefenderOfVarrock.js` moves the player in and out of the copy.
+
+This replaces the "left out" note under Open monster dungeons: the zombies are only in the copy, never in the real
+palace. The quest run in [docs/quests/defender-of-varrock](quests/defender-of-varrock/README.md) went through the copy.
+
+
+## Outer Fortis buffalo (#7294)
+
+The non-attackable Buffalo (13005) uses the repeated packet position **1660,3060,0**, replacing
+its Wiki marker at1661,3061. Public RSProx recordings [1098](https://rsprox.net/download/1098),
+[1104](https://rsprox.net/download/1104) (revision237) and
+[3275](https://rsprox.net/download/3275) (revision234) show eight separate visibility windows,
+168 ticks in total, all at1660,3060 with no movement updates. Its authored radius is0 from this
+stationary evidence. These are historical Leagues VI/Grid Master worlds; this is a specific
+content decision, not an automatic special-world refinement or a claim about every retail tick.
+
+The current [Wiki page](https://oldschool.runescape.wiki/w/Buffalo_(Outer_Fortis)?oldid=15197540)
+still pins1661,3061. No universal Wiki-marker-to-NPC-anchor conversion is inferred. The size-2
+NPC's former footprint overlaps a solid crate on the current map; the new row leaves map collision
+unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-lifecycle.test.cjs`.
+
+
+## Ikniu (#7457, item 1)
+
+Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
+separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
+moves him while playing his idle pose, matching the reported sliding. This is a specific
+stationary spawn correction, not a replacement walk animation or a global movement rule.
+
+`server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
+200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
+This addresses only item1 of #7457; the other four animation/movement reports remain open.
